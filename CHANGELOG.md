@@ -30,6 +30,11 @@
 
 ### Fixed
 
+- Recover the Phonon preference/US-fallback mismatch at recording start as well
+  as unlock, covering missed notifications and later fallback. Bound the desktop
+  check and native-focus wait, and retain native target reservation semantics.
+  Activate through IBus D-Bus instead of `ibus engine NAME`, whose extra
+  `setxkbmap` step can fail on Wayland even after engine activation succeeds.
 - Use ApplicationServices (not Quartz) for macOS Accessibility permission checks,
   with an explicit PyObjC ApplicationServices dependency.
 
@@ -62,6 +67,17 @@
 
 ### Verification
 
+- Investigated system-wide typing latency and IBus main-thread saturation:
+  traced leaked input-context match rules to two upstream IBus 1.5.33 lifecycle
+  bugs, reproduced both leaks in same-version A/B tests, and validated a scoped
+  NixOS backport with Phonon active. See
+  [the diagnostic report](IBUS_LATENCY_INVESTIGATION.md) for measurements,
+  activation scope, regression tests, and remaining soak verification.
+- Recording-start recovery: 97 Python tests passed, including missed-event
+  recovery, source/lock checks, bounded deadlines, serialized activation, and
+  native reservation after asynchronous activation. A real GNOME Wayland check
+  recreated the US fallback, repaired it, and reserved a native target without
+  inserting text or changing the clipboard.
 - Unlock recovery: all 76 Python tests passed, and a private session-bus check
   verified unlock-event dispatch and monitor shutdown. The user confirmed that
   Right Ctrl dictation works after a real GNOME lock/unlock without toggling

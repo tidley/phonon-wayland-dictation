@@ -319,7 +319,7 @@ def main():
                     cancel_recording("controlling key released or unavailable after input recovery")
                 elif action == "start":
                     try:
-                        recording_target = ibus.begin(args.output)
+                        recording_target = ibus.begin(args.output, recover=unlock_recovery.restore_before_capture)
                     except OSError as exc:
                         keyboard_state.recording = False
                         keyboard_state.owner = None

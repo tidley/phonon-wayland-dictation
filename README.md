@@ -251,6 +251,15 @@ inferred from the global preference. This uses `gdbus`, `gsettings`, and `ibus`
 from the GNOME runtime; successful recovery logs
 `Restored Phonon input after unlock`.
 
+If auto/native routing finds Phonon inactive when a recording starts, it also
+checks for that same preference/fallback mismatch and reactivates the engine
+before reserving the text destination. This covers missed unlock notifications
+and later fallback without requiring a manual source toggle. The desktop check
+has a 0.5-second total deadline, followed by up to 0.25 seconds for native focus
+registration. Failed reactivation asks you to try again instead of silently
+switching that recording to clipboard paste. Recovery calls IBus over D-Bus,
+avoiding the `ibus engine NAME` command's extra `setxkbmap` step on Wayland.
+
 ## NixOS Installation
 
 The integration has been built and tested on NixOS 26.05, GNOME 50.6,
@@ -443,6 +452,7 @@ systemctl --user disable --now phonon-dictation.service
 
 ## Troubleshooting And Manual Checklist
 
+- Typing latency with high `ibus-daemon` CPU: see the [IBus latency investigation](IBUS_LATENCY_INVESTIGATION.md). IBus 1.5.33 can leak input-context match rules; the investigated NixOS fix backports two upstream lifecycle corrections rather than periodically restarting IBus.
 - No keyboard detected: confirm `id` shows the `input` group, then log out and in. Inspect `journalctl --user -u phonon-dictation.service` for inaccessible devices.
 - Server startup fails: run `.venv/bin/fermion serve phonon-2` on Debian, or activate the separate virtualenv inside the Nix shell and run `fermion serve phonon-2` on NixOS. Check the upstream diagnostic, free cache space, and `curl http://127.0.0.1:8000/health` after startup.
 - No paste: check `systemctl --user status ydotool.service` on Debian, or `systemctl status ydotoold.service` and `YDOTOOL_SOCKET=/run/ydotoold/socket` on NixOS; focus a graphical text editor and ensure `wl-copy` is installed.

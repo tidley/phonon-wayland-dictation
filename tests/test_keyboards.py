@@ -554,7 +554,7 @@ def test_main_transcription_privacy_and_resume_before_paste(monkeypatch, tmp_pat
     pasted = []
     native = []
     reserved = {"request_id": "capture-start", "token": "original-field"}
-    monkeypatch.setattr(app.ibus, "begin", lambda mode: reserved if mode == "ibus" else None)
+    monkeypatch.setattr(app.ibus, "begin", lambda mode, **kwargs: reserved if mode == "ibus" else None)
 
     def capture(command, **kwargs):
         app.Path(command[-1]).write_bytes(b"x" * 2000)

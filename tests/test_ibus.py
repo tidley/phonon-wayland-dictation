@@ -73,6 +73,42 @@ def test_helper_timeout_does_not_silently_select_clipboard(monkeypatch):
         ibus.begin("auto")
 
 
+def test_capture_recovery_waits_for_a_native_reservation(monkeypatch):
+    responses = iter([
+        {"ok": False, "selected": False},
+        {"ok": False, "selected": False},
+        {"ok": True, "token": "new-engine:field", "request_id": "capture", "context": "/field"},
+    ])
+    monkeypatch.setattr(ibus, "request", lambda *args, **kwargs: next(responses))
+    monkeypatch.setattr(ibus.time, "sleep", lambda _: None)
+    recovered = []
+    target = ibus.begin("auto", recover=lambda: recovered.append(True) or True)
+    assert recovered == [True]
+    assert target == {"token": "new-engine:field", "request_id": "capture"}
+
+
+def test_capture_recovery_preserves_intentional_clipboard_selection(monkeypatch):
+    monkeypatch.setattr(ibus, "request", lambda *args, **kwargs: {"ok": False, "selected": False})
+    assert ibus.begin("auto", recover=lambda: False) is None
+
+
+def test_capture_recovery_does_not_paste_if_activation_never_finishes(monkeypatch):
+    monkeypatch.setattr(ibus, "request", lambda *args, **kwargs: {"ok": False, "selected": False})
+    now = [0.0]
+    monkeypatch.setattr(ibus.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(ibus.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    with pytest.raises(ibus.IBusError, match="reactivating"):
+        ibus.begin("auto", recover=lambda: True)
+
+
+def test_capture_recovery_does_not_override_selected_engine_without_focus(monkeypatch):
+    monkeypatch.setattr(ibus, "request", lambda *args, **kwargs: {
+        "ok": False, "selected": True, "error": "No focused input field",
+    })
+    with pytest.raises(ibus.IBusError, match="No focused"):
+        ibus.begin("auto", recover=lambda: pytest.fail("must not reactivate a selected engine"))
+
+
 def installer_module():
     path = Path(__file__).resolve().parents[1] / "install_ibus.py"
     spec = importlib.util.spec_from_file_location("install_ibus", path)
